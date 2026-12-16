@@ -1,5 +1,6 @@
 // popup.js — Codex 登陆助手核心交互逻辑
 // 遵循纯本地处理原则，不存储、不上云
+// 分支 feat/codex-cloud-bridge：手动导出由 background.js 覆盖写入 Downloads/auth.json
 
 // 缓存全局 Session 数据
 let globalSession = null;
@@ -124,7 +125,7 @@ function bindEvents() {
         return;
       }
       if (response && response.success) {
-        showToast('🎉 auth.json 已开始下载');
+        showToast('🎉 auth.json 已覆盖保存到 Downloads');
       } else {
         showToast('❌ 下载失败，请重新尝试');
       }

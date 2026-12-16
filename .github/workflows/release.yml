@@ -1,0 +1,77 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main, feat/codex-cloud-bridge]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+            targets: windows,extension
+          - os: macos-latest
+            target: macos
+            targets: macos
+          - os: ubuntu-latest
+            target: linux
+            targets: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: python -m pip install -r bridge/requirements.txt
+
+      - name: Syntax check (Python)
+        run: python -m py_compile bridge/codex-cloud-appserver.py bridge/codex-cloud.py scripts/build_release.py
+
+      - name: Syntax check (shell scripts)
+        if: runner.os != 'Windows'
+        run: |
+          sh -n bridge/codex-cloud-appserver.sh
+          sh -n bridge/codex-cloud.sh
+          sh -n bridge/install-linux.sh
+          bash -n bridge/install-macos.command
+
+      - name: Build release artifacts
+        shell: bash
+        run: python scripts/build_release.py --out dist --targets "${{ matrix.targets }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Upload assets to GitHub Release
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" artifacts/* --clobber

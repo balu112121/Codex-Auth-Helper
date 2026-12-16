@@ -4,3 +4,15 @@ dist/
 .DS_Store
 docs/
 publish/
+
+# 凭证与本地日志
+auth.json
+*.log
+cloud-appserver.log
+
+# Python
+__pycache__/
+*.pyc
+
+# 临时文件
+*.tmp
